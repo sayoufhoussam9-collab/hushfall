@@ -27,7 +27,7 @@
 html,body{height:100%}
 body{background:var(--night);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 150px}
+.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 200px}
 header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 h1{font-family:var(--display);font-weight:300;font-size:2.1rem;letter-spacing:-.01em;margin:0;line-height:1.05}
 h1 em{font-style:normal;color:var(--moon)}
@@ -77,6 +77,11 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .bar-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .play{width:58px;height:58px;border-radius:50%;border:0;background:var(--moon);color:var(--moon-ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 0 30px -6px var(--glow)}
 .play svg{width:26px;height:26px;fill:currentColor}
+.onrow{max-width:760px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.onrow::-webkit-scrollbar{display:none}
+.onrow .chip{height:34px;padding:0 10px 0 13px;font-size:.84rem}
+.onrow .chip .x{font-size:.8rem;opacity:.6}
+.onrow .stopall{border-color:rgba(243,212,155,.45);color:var(--moon)}
 .now{min-width:0}
 .now-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now-s{font-size:.8rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -134,6 +139,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 </div>
 
 <div class="bar">
+  <div class="onrow" id="onRow" hidden></div>
   <div class="bar-in">
     <button class="play" id="playBtn" aria-label="Play"></button>
     <div class="now">
@@ -308,7 +314,7 @@ const T = {
    timerOff:'Timer off', stops:(a,b)=>`Stops in ${a}, fading for the last ${b}`, off:'Off',
    min:n=>`${n} min`, hr:n=>`${n} h`, sec:n=>`${n} s`, firstSound:'Turn on a sound first',
    saved:n=>`Saved “${n}”`, deleted:n=>`Deleted “${n}”`, del:n=>`Delete ${n}`, wake:'Tap to wake',
-   stopsIn:x=>`Sound stops in ${x}`, loadFail:n=>`Couldn't load ${n}. Check your connection and try again.`, nothing:'Nothing playing. Tap to wake', vol:n=>`${n} volume`,
+   stopsIn:x=>`Sound stops in ${x}`, stopAll:'Stop all', turnOff:n=>`Turn off ${n}`, loadFail:n=>`Couldn't load ${n}. Check your connection and try again.`, nothing:'Nothing playing. Tap to wake', vol:n=>`${n} volume`,
    dim:'Dim the screen', mainVol:'Main volume', play:'Play', pause:'Pause', langBtn:'ع', langLabel:'العربية',
    foot:'Real recordings of rain, sea, fire and more, free to use from Freesound.org. Nothing to buy and nothing to unlock. Mix as many as you like, set a timer, and the sound fades out gently on its own. <b>Tip:</b> add this page to your home screen to use it like an app.'},
  ar:{tag:'كل الأصوات مجانية. بلا إعلانات. لا شيء مقفل.', mixes:'المزيجات', name:'سمِّ هذا المزيج', save:'حفظ', cancel:'إلغاء',
@@ -318,7 +324,7 @@ const T = {
    timerOff:'تم إيقاف المؤقّت', stops:(a,b)=>`يتوقف بعد ${a}، ويخفت في آخر ${b}`, off:'إيقاف',
    min:n=>`${n} دقيقة`, hr:n=>n===1?'ساعة':n===2?'ساعتان':`${n} ساعة`, sec:n=>`${n} ثانية`, firstSound:'شغّل صوتًا أولًا',
    saved:n=>`تم حفظ «${n}»`, deleted:n=>`تم حذف «${n}»`, del:n=>`احذف ${n}`, wake:'اضغط لإضاءة الشاشة',
-   stopsIn:x=>`يتوقف الصوت بعد ${x}`, loadFail:n=>`تعذّر تحميل «${n}». تحقّق من الاتصال وحاول مرة أخرى.`, nothing:'لا شيء يعمل. اضغط لإضاءة الشاشة', vol:n=>`مستوى ${n}`,
+   stopsIn:x=>`يتوقف الصوت بعد ${x}`, stopAll:'إيقاف الكل', turnOff:n=>`أوقف ${n}`, loadFail:n=>`تعذّر تحميل «${n}». تحقّق من الاتصال وحاول مرة أخرى.`, nothing:'لا شيء يعمل. اضغط لإضاءة الشاشة', vol:n=>`مستوى ${n}`,
    dim:'أطفئ الشاشة', mainVol:'مستوى الصوت', play:'تشغيل', pause:'إيقاف مؤقت', langBtn:'EN', langLabel:'English',
    foot:'تسجيلات حقيقية للمطر والبحر والنار وغيرها، مجانية من Freesound.org. لا شيء للشراء ولا للفتح. امزج ما تشاء من الأصوات، واضبط المؤقّت، وسيخفت الصوت بهدوء من تلقاء نفسه. <b>نصيحة:</b> أضف هذه الصفحة إلى الشاشة الرئيسية لتستخدمها كتطبيق.'}
 };
@@ -362,24 +368,34 @@ function ensureCtx(){
 /* Recordings: fetched and decoded on first use. Each file has 0.5 s of padding at both ends,
    so the loop runs between loopStart and loopEnd and never touches the codec's edges. */
 const PAD=.5, BUF=new Map(), LOADING={};
-function loadRec(id, c=ctx){
-  if (c===ctx && BUF.has(id)) return Promise.resolve(BUF.get(id));
-  if (c===ctx && LOADING[id]) return LOADING[id];
+/* Decoding happens in a separate offline context, so it can start before playback (even before the first tap)
+   and never competes with the live audio while it starts up. */
+let DEC=null;
+const decoder = () => DEC || (DEC = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 48000));
+function loadRec(id, c){
+  if (!c && BUF.has(id)) return Promise.resolve(BUF.get(id));
+  if (!c && LOADING[id]) return LOADING[id];
+  const d = c || decoder();
   const p = fetch(`sounds/${id}.ogg`).then(r=>{ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    .then(a=>new Promise((res,rej)=>c.decodeAudioData(a,res,rej)));
-  if (c!==ctx) return p;
+    .then(a=>new Promise((res,rej)=>d.decodeAudioData(a,res,rej)));
+  if (c) return p;
   return LOADING[id] = p.then(b=>{ delete LOADING[id]; BUF.set(id,b); trimBuf(); return b; }, e=>{ delete LOADING[id]; throw e; });
 }
 /* Keep decoded audio for what is playing plus a few recent sounds, to stay light on phone memory. */
 function trimBuf(){ const idle=[...BUF.keys()].filter(k=>!live[k]); while (idle.length>3) BUF.delete(idle.shift()); }
-function recSource(b, out, c=ctx){
+function recSource(b, out, c=ctx, at=c.currentTime){
   const s=c.createBufferSource(); s.buffer=b; s.loop=true; s.loopStart=PAD; s.loopEnd=b.duration-PAD;
-  s.connect(out); s.start(c.currentTime, PAD+Math.random()*(b.duration-2*PAD)); return s;
+  s.connect(out); s.start(at, PAD+Math.random()*(b.duration-2*PAD)); return s;
 }
+/* Preload the sounds of the last mix so the first tap on Play doesn't have to wait for them. */
+function preload(){ for (const id in S.mix) if (BY[id]?.rec) loadRec(id).catch(()=>{}); }
 const setLoading=(id,on)=>{ const el=document.querySelector(`.tile[data-id="${id}"]`); if (el) el.classList.toggle('loading',on); };
 const level = id => { const v=S.mix[id]??.6; return BY[id].lvl * v*v * 2.2; };
 
-function fadeIn(out,id){ const t=ctx.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(0,t); out.gain.linearRampToValueAtTime(level(id), t+1.8); }
+/* New sounds start 0.25 s ahead of the audio clock and fade in from silence, so a phone that is still
+   waking its audio output never cuts off the start. */
+const LEAD=.25;
+function fadeIn(out,id,t=ctx.currentTime){ out.gain.cancelScheduledValues(0); out.gain.setValueAtTime(0,t); out.gain.linearRampToValueAtTime(level(id), t+1.8); }
 function startSound(id){
   if (live[id]) return;
   const out=gain(0); out.connect(master);
@@ -389,7 +405,7 @@ function startSound(id){
     loadRec(id).then(b=>{
       setLoading(id,false);
       if (live[id]!==L) return;
-      L.srcs.push(recSource(b,out)); fadeIn(out,id);
+      const at=ctx.currentTime+LEAD; L.srcs.push(recSource(b,out,ctx,at)); fadeIn(out,id,at);
     }).catch(()=>{
       setLoading(id,false);
       if (live[id]!==L) return;
@@ -398,7 +414,7 @@ function startSound(id){
     });
     return;
   }
-  const r=BY[id].build(out); fadeIn(out,id);
+  fadeIn(out,id,ctx.currentTime+LEAD); const r=BY[id].build(out);
   live[id]={out, srcs:r.srcs};
 }
 function stopSound(id){
@@ -416,7 +432,7 @@ function sync(){
 }
 async function play(){
   if (!Object.keys(S.mix).length) S.mix={rain:.6};
-  ensureCtx(); playing=true;
+  ensureCtx(); playing=true; preload();
   try { await ctx.resume(); } catch(e){}
   if (outEl){ try { await outEl.play(); } catch(e){ try{comp.disconnect();}catch(_){} comp.connect(ctx.destination); outEl=null; } }
   sync(); render(); media();
@@ -505,6 +521,10 @@ function render(){
   $('playBtn').innerHTML = playing?PAUSE:PLAY; $('playBtn').setAttribute('aria-label', playing?t('pause'):t('play'));
   $('nowT').textContent = ids.length ? (pname(S.mixName) || ids.map(i=>nm(BY[i])).slice(0,3).join(' + ') + (ids.length>3?t('more',ids.length-3):'')) : t('pick');
   $('nowS').textContent = !ids.length ? t('tapTile') : playing ? t('playing',ids.length) : t('paused');
+  /* Playing sounds as chips above the player bar: tap one to turn it off, or stop them all. */
+  $('onRow').hidden = !ids.length;
+  $('onRow').innerHTML = ids.length ? `<button class="chip stopall" data-all>${t('stopAll')}</button>` +
+    ids.map(id=>`<button class="chip" data-off="${id}" aria-label="${esc(t('turnOff',nm(BY[id])))}">${esc(nm(BY[id]))}<span class="x" aria-hidden="true">✕</span></button>`).join('') : '';
   $('timerBtn').classList.toggle('on', !!timer);
   $('timerLbl').textContent = timer ? fmt((timer.end-Date.now())/1000) : t('timer');
   renderMixes();
@@ -512,7 +532,8 @@ function render(){
 function media(){
   if (Native){
     try {
-      if (playing) Native.start({title:$('nowT').textContent, text:$('nowS').textContent, stopLabel:LANG==='ar'?'إيقاف':'Stop'});
+      /* Show the notification once the sound is already running, so starting the service never interrupts it. */
+      if (playing) setTimeout(()=>{ if (playing) try { Native.start({title:$('nowT').textContent, text:$('nowS').textContent, stopLabel:LANG==='ar'?'إيقاف':'Stop'}); } catch(e){} }, 800);
       else Native.stop();
     } catch(e){}
   }
@@ -541,6 +562,13 @@ $('timerBtn').onclick=openSheet; $('sheetBg').onclick=closeSheet;
 $('timerOpts').onclick=e=>{ const b=e.target.closest('[data-m]'); if (!b) return; setTimer(+b.dataset.m); closeSheet(); };
 $('fadeOpts').onclick=e=>{ const b=e.target.closest('[data-f]'); if (!b) return; S.fade=+b.dataset.f; save(); openSheet(); };
 
+$('onRow').onclick=e=>{
+  const b=e.target.closest('[data-off],[data-all]'); if (!b) return;
+  if (b.hasAttribute('data-all')) S.mix={}; else delete S.mix[b.dataset.off];
+  S.mixName=''; save();
+  if (!Object.keys(S.mix).length){ pause(); return; }
+  sync(); render(); media();
+};
 $('playBtn').onclick=()=> playing?pause():play();
 const mv=$('master'); mv.value=Math.round(S.master*100); mv.style.setProperty('--p',mv.value+'%');
 mv.oninput=()=>{ S.master=mv.value/100; mv.style.setProperty('--p',mv.value+'%'); save(); if (master) master.gain.setTargetAtTime(S.master*S.master, ctx.currentTime, .05); };
@@ -603,6 +631,7 @@ $('langBtn').onclick=()=>applyLang(LANG==='ar'?'en':'ar');
 if (Native){ try { Native.addListener('stop', ()=>{ if (playing) pause(); }); } catch(e){} }
 for (const id in S.mix) if (!BY[id]) delete S.mix[id];
 sky();
+preload();
 applyLang(S.lang || ((navigator.language||'').toLowerCase().startsWith('ar') ? 'ar' : 'en'));
 
 /* offline install (works when hosted on your own site; skipped inside previews) */
