@@ -2,13 +2,14 @@
 
 A free sleep sounds app for phones. It has no ads, no accounts and no locked sounds.
 
-All 23 sounds are generated live in the browser with the Web Audio API. There are no audio files, so there is nothing to license or download.
+19 of the 23 sounds are real recordings: seamless loops cut from public domain (CC0) recordings on [Freesound](https://freesound.org), listed in [CREDITS.md](CREDITS.md). White, pink and brown noise and the deep drone are generated live with the Web Audio API.
 
 ## Features
 
 - **Sounds:** rain, downpour, rain on a tent, rain on a tin roof, rain on a window, thunder, ocean, stream, wind, campfire, crickets, owl, night train, white, pink and brown noise, fan, vacuum, wind chimes, deep drone, heartbeat, cat purr and old clock
 - **English and Arabic:** switch languages with one tap. Arabic uses a right-to-left layout
-- **Even loudness:** every sound is measured and balanced so switching between them doesn't jump in volume
+- **Even loudness:** every recording is levelled to the same loudness, so switching between them doesn't jump in volume
+- **Seamless loops:** each recording is crossfaded into itself, so you never hear where it repeats
 - **Plays with the screen off:** the sound goes through the phone's media player, with lock-screen controls
 - **Mixing:** play any number of sounds at once, each with its own volume
 - **Mixes:** 8 ready-made mixes, and you can save your own on your device
@@ -18,7 +19,7 @@ All 23 sounds are generated live in the browser with the Web Audio API. There ar
 
 ## Run it
 
-This is a static site with no build step. Serve the folder over HTTPS (for example with GitHub Pages) and open `index.html`. On a phone, use **Add to Home Screen** to install it. After the first visit it works offline.
+This is a static site with no build step. Serve the folder over HTTPS (for example with GitHub Pages) and open `index.html`. On a phone, use **Add to Home Screen** to install it. Each sound is downloaded the first time you play it (about 0.3 to 1 MB each) and then works offline. The Android app includes all of them.
 
 To try it on your computer:
 
