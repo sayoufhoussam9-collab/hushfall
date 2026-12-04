@@ -356,9 +356,12 @@ function ensureCtx(){
   master=gain(S.master*S.master); timerGain=gain(1);
   comp=ctx.createDynamicsCompressor(); comp.threshold.value=-16; comp.ratio.value=4; comp.attack.value=.01; comp.release.value=.3;
   chain(master,timerGain,comp);
-  /* Send the sound through a media element so phones treat it like music:
-     it keeps playing with the screen off and shows lock-screen controls. */
-  try {
+  /* In the browser, send the sound through a media element so phones treat it like music:
+     it keeps playing with the screen off and shows lock-screen controls.
+     The Android app doesn't need this (its own service keeps the sound going), and on Android
+     that extra media path runs dry for a moment when sound starts, which you hear as a cut. */
+  if (NATIVE) comp.connect(ctx.destination);
+  else try {
     const dest=ctx.createMediaStreamDestination(); comp.connect(dest);
     outEl=document.createElement('audio'); outEl.setAttribute('playsinline',''); outEl.srcObject=dest.stream;
   } catch(e){ outEl=null; comp.connect(ctx.destination); }

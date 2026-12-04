@@ -40,7 +40,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await device.shell('logcat -c');
   await page.evaluate(() => window.__probe.ev.push([0, 'tap']));
   await page.click('.tile[data-id="rain"] .tbtn');
-  await sleep(7000);
+  await sleep(3000);
+  await page.evaluate(() => window.__probe.ev.push([0, 'tap fire']));
+  await page.click('.tile[data-id="fire"] .tbtn');
+  await sleep(4000);
   // screen off for 6 s, then on again, to check that sound keeps playing
   await page.evaluate(() => window.__probe.ev.push([Math.round(performance.now()), 'screen off (wall clock)']));
   await device.shell('input keyevent 223'); await sleep(6000); await device.shell('input keyevent 224'); await sleep(1500);
@@ -55,6 +58,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const log = (await device.shell('logcat -d -v time')).toString().split('\n')
     .filter(l => /underrun|glitch|AudioTrack|AAudio|AudioFlinger|audio_hw|chromium.*[Aa]udio|cut|xrun|MediaFocus|AudioFocus|PlaybackService/i.test(l)).slice(0, 120);
   console.log('LOGCAT\n' + log.join('\n'));
-  console.log('FLINGER\n' + (await device.shell('dumpsys media.audio_flinger')).toString().split('\n').filter(l => /Underrun|underrun|UndFrmCnt|Name Active|Track|frames written/i.test(l)).slice(0, 60).join('\n'));
+  console.log('FLINGER\n' + (await device.shell('dumpsys media.audio_flinger')).toString().split('\n').filter(l => /Underrun|Track|removeTrack|^\s+\d+\s+(yes|no)\s/i.test(l) || /\s(yes|no)\s+\d+\s+\d+/.test(l)).slice(0, 60).join('\n'));
   await device.close();
 })().catch(e => { console.error(e); process.exit(1); });

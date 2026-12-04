@@ -1,5 +1,5 @@
 # Records the emulator's speaker while the probe taps a sound, for each mode.
-for m in current nomedia; do
+for m in fixed; do
   parec -d rec.monitor --file-format=wav --rate=48000 --channels=2 "$m.wav" &
   REC=$!
   sleep 1
