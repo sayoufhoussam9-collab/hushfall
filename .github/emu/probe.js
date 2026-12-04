@@ -39,7 +39,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }, MODE);
   await device.shell('logcat -c');
   await page.evaluate(() => window.__probe.ev.push([0, 'tap']));
-  await page.tap('.tile[data-id="rain"] .tbtn');
+  await page.click('.tile[data-id="rain"] .tbtn');
   await sleep(9000);
   const r = await page.evaluate(() => window.__probe);
   console.log(`===== MODE ${MODE}`);
