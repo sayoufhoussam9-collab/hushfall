@@ -27,7 +27,7 @@
 html,body{height:100%}
 body{background:var(--night);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 150px}
+.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 200px}
 header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 h1{font-family:var(--display);font-weight:300;font-size:2.1rem;letter-spacing:-.01em;margin:0;line-height:1.05}
 h1 em{font-style:normal;color:var(--moon)}
@@ -56,6 +56,8 @@ h2{font-family:var(--body);font-size:.74rem;font-weight:600;letter-spacing:.14em
 .tbtn:focus-visible{outline:2px solid var(--moon);outline-offset:4px}
 .ico{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.05);color:var(--mute);transition:color .3s,background .3s}
 .tile.on .ico{color:var(--moon);background:rgba(243,212,155,.12)}
+.tile.loading .ico{animation:hpulse .9s ease-in-out infinite alternate}
+@keyframes hpulse{to{opacity:.35}}
 .ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tname{font-weight:500;font-size:.98rem;line-height:1.2}
 .tnote{display:block;font-size:.76rem;color:var(--mute);font-weight:400}
@@ -75,6 +77,11 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .bar-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .play{width:58px;height:58px;border-radius:50%;border:0;background:var(--moon);color:var(--moon-ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 0 30px -6px var(--glow)}
 .play svg{width:26px;height:26px;fill:currentColor}
+.onrow{max-width:760px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.onrow::-webkit-scrollbar{display:none}
+.onrow .chip{height:34px;padding:0 10px 0 13px;font-size:.84rem}
+.onrow .chip .x{font-size:.8rem;opacity:.6}
+.onrow .stopall{border-color:rgba(243,212,155,.45);color:var(--moon)}
 .now{min-width:0}
 .now-t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now-s{font-size:.8rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -132,6 +139,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 </div>
 
 <div class="bar">
+  <div class="onrow" id="onRow" hidden></div>
   <div class="bar-in">
     <button class="play" id="playBtn" aria-label="Play"></button>
     <div class="now">
@@ -230,155 +238,29 @@ function gain(v){ const g=ctx.createGain(); g.gain.value=v; return g; }
 function pan(p){ if (ctx.createStereoPanner){ const s=ctx.createStereoPanner(); s.pan.value=p; return s; } return gain(1); }
 function chain(...n){ for (let i=0;i<n.length-1;i++) n[i].connect(n[i+1]); return n[n.length-1]; }
 function osc(type,f){ const o=ctx.createOscillator(); o.type=type; o.frequency.value=f; o.start(); return o; }
-function burst(out,t,{dur,type='bandpass',f,q=1,g,att=0.002,kind='white',p=0}){
-  const s=ctx.createBufferSource(); s.buffer=NB[kind];
-  const e=ctx.createGain(); e.gain.setValueAtTime(0,t); e.gain.linearRampToValueAtTime(g,t+att);
-  e.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  chain(s,filt(type,f,q),e,pan(p),out); s.start(t,R(0,7),dur+0.05);
-}
-function tone(out,t,{f,type='sine',g,att=0.005,dur,p=0,glide}){
-  const o=ctx.createOscillator(); o.type=type; o.frequency.setValueAtTime(f,t);
-  if (glide) o.frequency.exponentialRampToValueAtTime(glide,t+dur);
-  const e=ctx.createGain(); e.gain.setValueAtTime(0,t); e.gain.linearRampToValueAtTime(g,t+att);
-  e.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  chain(o,e,pan(p),out); o.start(t); o.stop(t+dur+0.05);
-}
 
+/* Recorded sounds play seamless loops from sounds/<id>.ogg (CC0 recordings from Freesound, see CREDITS.md).
+   lvl evens out loudness: each file is mastered to about -20 LUFS (mono files get 3 dB less, since they play from both speakers). */
 const SOUNDS = [
- {g:'Rain & storm', id:'rain', name:'Rain', note:'steady, soft', icon:'rain', lvl:0.92, build(out){
-   const s=loop('pink'); chain(s,filt('highpass',450),filt('lowpass',7500),gain(0.55),out);
-   const body=loop('brown'); chain(body,filt('lowpass',900),gain(.22),out);
-   return {srcs:[s,body], tick:t=>{ burst(out,t,{dur:R(.015,.05),f:R(1800,6500),q:R(.8,3),g:R(.04,.28),p:R(-.9,.9)}); return R(.02,.12); }};
- }},
- {g:'Rain & storm', id:'heavy', name:'Downpour', note:'heavy rain', icon:'heavy', lvl:0.49, build(out){
-   const a=loop('brown'); chain(a,filt('lowpass',1600),gain(0.9),out);
-   const b=loop('white'); chain(b,filt('bandpass',2800,0.45),gain(0.3),out);
-   return {srcs:[a,b], tick:t=>{ burst(out,t,{dur:R(.03,.08),f:R(700,3200),q:R(.7,2),g:R(.08,.3),p:R(-1,1)}); return R(.01,.05); }};
- }},
- {g:'Rain & storm', id:'tent', name:'Rain on a tent', note:'camping night', icon:'tent', lvl:1.16, build(out){
-   const bed=loop('pink'); chain(bed,filt('bandpass',900,.6),gain(.35),out);
-   const low=loop('brown'); chain(low,filt('lowpass',260),gain(.4),out);
-   return {srcs:[bed,low], tick:t=>{
-     burst(out,t,{f:R(260,750),q:R(2,4),dur:R(.05,.11),att:.002,g:R(.25,.7),p:R(-.8,.8)});
-     if (Math.random()<.4) burst(out,t+.004,{f:R(1500,2600),q:2,dur:.02,att:.001,g:R(.05,.15),p:R(-.8,.8)});
-     return R(.03,.11);
-   }};
- }},
- {g:'Rain & storm', id:'roof', name:'Rain on a tin roof', note:'pinging metal', icon:'roof', lvl:1.02, build(out){
-   const bed=loop('white'); chain(bed,filt('bandpass',4200,.5),gain(.12),out);
-   const drum=loop('brown'); chain(drum,filt('lowpass',180),gain(.5),out);
-   return {srcs:[bed,drum], tick:t=>{
-     burst(out,t,{f:R(2400,7000),q:R(12,30),dur:R(.06,.18),att:.001,g:R(.15,.5),p:R(-.9,.9)});
-     if (Math.random()<.04) tone(out,t,{f:R(900,1500),glide:R(1600,2200),g:.05,att:.003,dur:.12,p:R(-.6,.6)});
-     return R(.02,.09);
-   }};
- }},
- {g:'Rain & storm', id:'window', name:'Rain on a window', note:'from inside, cosy', icon:'window', lvl:1.22, build(out){
-   const outside=loop('pink'); chain(outside,filt('lowpass',1100),gain(.55),out);
-   return {srcs:[outside], tick:t=>{
-     burst(out,t,{type:'highpass',f:R(1800,3200),dur:R(.006,.018),att:.0006,g:R(.08,.35),p:R(-.7,.7)});
-     if (Math.random()<.15) burst(out,t,{f:R(500,900),q:3,dur:.04,att:.002,g:.12,p:R(-.7,.7)});
-     return R(.06,.22);
-   }};
- }},
- {g:'Rain & storm', id:'thunder', name:'Thunder', note:'distant rolls', icon:'thunder', lvl:0.75, first:R(2,5), build(out){
-   return {srcs:[], tick:t=>{
-     const n=Math.floor(R(2,5)), p=R(-.6,.6);
-     for (let i=0;i<n;i++){ const tt=t+i*R(.4,1.6); burst(out,tt,{kind:'brown',type:'lowpass',f:R(80,220),q:.5,dur:R(4,8),att:R(.3,1.1),g:R(.6,1.2),p:p+R(-.2,.2)}); }
-     if (Math.random()<.35) burst(out,t,{kind:'brown',type:'lowpass',f:900,q:.4,dur:R(1.2,2.2),att:.04,g:.5,p});
-     return R(14,38);
-   }};
- }},
- {g:'Water', id:'ocean', name:'Ocean', note:'waves on sand', icon:'ocean', lvl:1.02, build(out){
-   const base=loop('brown'); chain(base,filt('lowpass',420),gain(0.35),out);
-   return {srcs:[base], tick:t=>{
-     const s=ctx.createBufferSource(); s.buffer=NB.pink;
-     const up=R(2.5,4.2), down=R(4.5,7.5), peak=R(1400,3200);
-     const lp=filt('lowpass',300,.4); lp.frequency.setValueAtTime(300,t); lp.frequency.exponentialRampToValueAtTime(peak,t+up); lp.frequency.setTargetAtTime(350,t+up,down/3);
-     const e=gain(0); e.gain.setValueAtTime(0.0001,t); e.gain.linearRampToValueAtTime(R(.5,.95),t+up); e.gain.setTargetAtTime(0.0001,t+up,down/3.2);
-     const pp=R(-.5,.5); chain(s,lp,e,pan(pp),out); s.start(t,R(0,7),up+down+1);
-     const fs=ctx.createBufferSource(); fs.buffer=NB.white; const fe=gain(0); fe.gain.setValueAtTime(0.0001,t+up*.6); fe.gain.linearRampToValueAtTime(R(.06,.14),t+up*1.05); fe.gain.setTargetAtTime(0.0001,t+up*1.05,down/4);
-     chain(fs,filt('highpass',2600),fe,pan(pp+R(-.2,.2)),out); fs.start(t,R(0,7),up+down+1);
-     return R(5.5,10);
-   }};
- }},
- {g:'Water', id:'stream', name:'Stream', note:'brook over stones', icon:'stream', lvl:0.84, build(out){
-   const base=loop('pink'); chain(base,filt('lowpass',1300),gain(0.25),out);
-   const src=loop('white'); const bps=[];
-   for (let i=0;i<4;i++){ const bp=filt('bandpass',R(500,2600),R(4,7)), g=gain(.6); chain(src,bp,g,pan(R(-.7,.7)),out); bps.push([bp,g]); }
-   return {srcs:[base,src], tick:t=>{ const [bp,g]=pick(bps); bp.frequency.setTargetAtTime(R(450,2900),t,.04); g.gain.setTargetAtTime(R(.25,1.1),t,.05); return R(.04,.14); }};
- }},
- {g:'Nature', id:'wind', name:'Wind', note:'gusts through trees', icon:'wind', lvl:1, build(out){
-   const base=loop('brown'); chain(base,filt('lowpass',300),gain(.35),out);
-   const layers=[0,1].map(i=>{ const s=loop('pink'); const bp=filt('bandpass',500,.9), g=gain(.4); chain(s,bp,g,pan(i?.45:-.45),out); return {s,bp,g}; });
-   return {srcs:[base,...layers.map(l=>l.s)], tick:t=>{
-     for (const l of layers){ l.bp.frequency.setTargetAtTime(R(220,1100),t,R(.8,2.2)); l.g.gain.setTargetAtTime(R(.12,.95),t,R(.9,2.4)); }
-     return R(1.6,3.8);
-   }};
- }},
- {g:'Nature', id:'fire', name:'Campfire', note:'crackling logs', icon:'fire', lvl:0.87, build(out){
-   const roar=loop('brown'); chain(roar,filt('lowpass',380),gain(.55),out);
-   const hiss=loop('pink'); chain(hiss,filt('highpass',3200),gain(.05),out);
-   return {srcs:[roar,hiss], tick:t=>{
-     if (Math.random()<.1) burst(out,t,{f:R(300,900),q:2,dur:R(.05,.12),g:R(.4,.7),att:.001,p:R(-.5,.5)});
-     else burst(out,t,{type:'highpass',f:R(1500,4200),dur:R(.003,.02),g:R(.08,.6),att:.0008,p:R(-.6,.6)});
-     return Math.random()<.2 ? R(.01,.04) : R(.04,.3);
-   }};
- }},
- {g:'Nature', id:'crickets', name:'Crickets', note:'summer night', icon:'crickets', lvl:1.68, build(out){
-   const bugs=[0,1,2].map(()=>({f:R(4200,4900),p:R(-.8,.8),g:R(.05,.12),pulses:Math.floor(R(3,5))}));
-   return {srcs:[], tick:t=>{
-     const b=pick(bugs); const o=ctx.createOscillator(); o.frequency.value=b.f+R(-30,30);
-     const e=gain(0); e.gain.setValueAtTime(0,t);
-     for (let k=0;k<b.pulses;k++){ const s=t+k*.048; e.gain.setValueAtTime(0,s); e.gain.linearRampToValueAtTime(b.g,s+.008); e.gain.linearRampToValueAtTime(0,s+.032); }
-     chain(o,e,pan(b.p),out); o.start(t); o.stop(t+b.pulses*.048+.05);
-     return R(.12,.45);
-   }};
- }},
- {g:'Nature', id:'owl', name:'Owl', note:'now and then', icon:'owl', lvl:2.7, first:R(3,7), build(out){
-   return {srcs:[], tick:t=>{
-     const f=R(330,410), p=R(-.7,.7), n=pick([2,3,3,4]);
-     for (let i=0;i<n;i++){ const s=t+i*R(.45,.7); tone(out,s,{f:f*(i===0?1.04:1),glide:f*.93,type:'triangle',g:.16,att:.06,dur:.42,p}); burst(out,s,{f,q:6,dur:.4,att:.06,g:.03,p}); }
-     return R(16,40);
-   }};
- }},
- {g:'Nature', id:'train', name:'Night train', note:'far-off rails', icon:'train', lvl:0.72, build(out){
-   const rumble=loop('brown'); chain(rumble,filt('lowpass',220),gain(.7),out);
-   let n=0;
-   return {srcs:[rumble], tick:t=>{
-     burst(out,t,{kind:'brown',type:'lowpass',f:600,q:1,dur:.12,att:.004,g:.35,p:-.1});
-     burst(out,t+.11,{kind:'brown',type:'lowpass',f:520,q:1,dur:.12,att:.004,g:.3,p:.1});
-     n++; return n%4===0 ? .62 : .42;
-   }};
- }},
+ {g:'Rain & storm', id:'rain', name:'Rain', note:'steady, soft', icon:'rain', lvl:1.25, rec:true},
+ {g:'Rain & storm', id:'heavy', name:'Downpour', note:'heavy rain', icon:'heavy', lvl:1.26, rec:true},
+ {g:'Rain & storm', id:'tent', name:'Rain on a tent', note:'camping night', icon:'tent', lvl:1.37, rec:true},
+ {g:'Rain & storm', id:'roof', name:'Rain on a tin roof', note:'pinging metal', icon:'roof', lvl:1.26, rec:true},
+ {g:'Rain & storm', id:'window', name:'Rain on a window', note:'from inside, cosy', icon:'window', lvl:1.26, rec:true},
+ {g:'Rain & storm', id:'thunder', name:'Thunder', note:'rolling storm', icon:'thunder', lvl:1.26, rec:true},
+ {g:'Water', id:'ocean', name:'Ocean', note:'waves on sand', icon:'ocean', lvl:1.26, rec:true},
+ {g:'Water', id:'stream', name:'Stream', note:'brook over stones', icon:'stream', lvl:1.26, rec:true},
+ {g:'Nature', id:'wind', name:'Wind', note:'breeze in the trees', icon:'wind', lvl:1.26, rec:true},
+ {g:'Nature', id:'fire', name:'Campfire', note:'crackling logs', icon:'fire', lvl:1.9, rec:true},
+ {g:'Nature', id:'crickets', name:'Crickets', note:'summer night', icon:'crickets', lvl:1.26, rec:true},
+ {g:'Nature', id:'owl', name:'Owl', note:'hoots in the woods', icon:'owl', lvl:0.8, rec:true},
+ {g:'Nature', id:'train', name:'Night train', note:'inside a carriage', icon:'train', lvl:1.26, rec:true},
  {g:'Noise & home', id:'white', name:'White noise', note:'bright, even', icon:'white', lvl:0.23, build(out){ const s=loop('white'); chain(s,gain(1),out); return {srcs:[s]}; }},
  {g:'Noise & home', id:'pink', name:'Pink noise', note:'softer, balanced', icon:'pink', lvl:0.46, build(out){ const s=loop('pink'); chain(s,gain(1),out); return {srcs:[s]}; }},
  {g:'Noise & home', id:'brown', name:'Brown noise', note:'deep and low', icon:'brown', lvl:0.46, build(out){ const s=loop('brown'); chain(s,gain(1),out); return {srcs:[s]}; }},
- {g:'Noise & home', id:'fan', name:'Fan', note:'bedroom fan', icon:'fan', lvl:0.55, build(out){
-   const body=loop('brown'), air=loop('pink'), mod=gain(.85);
-   chain(body,filt('lowpass',650),mod,out); chain(air,filt('lowpass',2400),gain(.13),mod);
-   const lfo=osc('sine',7.3), d=gain(.06); chain(lfo,d); d.connect(mod.gain);
-   const hum=osc('sine',98); chain(hum,gain(.012),out);
-   return {srcs:[body,air,lfo,hum]};
- }},
- {g:'Noise & home', id:'vacuum', name:'Vacuum', note:'soothes babies', icon:'vacuum', lvl:.5, build(out){
-   const air=loop('white'), bp=filt('bandpass',1600,.6); chain(air,filt('highpass',250),bp,gain(.9),out);
-   const lfo=osc('sine',.12), ld=gain(350); chain(lfo,ld); ld.connect(bp.frequency);
-   const rum=loop('brown'); chain(rum,filt('lowpass',300),gain(.6),out);
-   const motor=osc('sawtooth',312), vib=osc('sine',4.5), vd=gain(3); chain(vib,vd); vd.connect(motor.frequency);
-   chain(motor,filt('lowpass',1800),gain(.025),out);
-   const m2=osc('triangle',624.5); chain(m2,gain(.012),out);
-   return {srcs:[air,lfo,rum,motor,vib,m2]};
- }},
- {g:'Calm', id:'chimes', name:'Wind chimes', note:'slow and sparse', icon:'chimes', lvl:0.78, build(out){
-   const notes=[523.25,587.33,659.25,783.99,880,1046.5,1174.66];
-   return {srcs:[], tick:t=>{
-     const n=Math.random()<.35?Math.floor(R(2,4)):1;
-     for (let i=0;i<n;i++){ const s=t+i*R(.12,.45), f=pick(notes), p=R(-.8,.8), d=R(3,6);
-       tone(out,s,{f,g:.16,att:.003,dur:d,p}); tone(out,s,{f:f*2.76,g:.05,att:.002,dur:d*.4,p}); tone(out,s,{f:f*5.4,g:.02,att:.002,dur:d*.2,p}); }
-     return R(1.6,5.5);
-   }};
- }},
+ {g:'Noise & home', id:'fan', name:'Fan', note:'bedroom fan', icon:'fan', lvl:0.89, rec:true},
+ {g:'Noise & home', id:'vacuum', name:'Vacuum', note:'soothes babies', icon:'vacuum', lvl:1.26, rec:true},
+ {g:'Calm', id:'chimes', name:'Wind chimes', note:'soft and airy', icon:'chimes', lvl:1.29, rec:true},
  {g:'Calm', id:'drone', name:'Deep drone', note:'warm, slow hum', icon:'drone', lvl:0.51, build(out){
    const lp=filt('lowpass',650,.5); lp.connect(out);
    const lfo=osc('sine',.045), ld=gain(260); chain(lfo,ld); ld.connect(lp.frequency);
@@ -389,28 +271,9 @@ const SOUNDS = [
    });
    return {srcs};
  }},
- {g:'Calm', id:'heart', name:'Heartbeat', note:'calm, 60 bpm', icon:'heart', lvl:0.97, build(out){
-   const wh=loop('brown'), wg=gain(.25); chain(wh,filt('lowpass',300),wg,out);
-   return {srcs:[wh], tick:t=>{
-     tone(out,t,{f:62,glide:40,g:.9,att:.008,dur:.18}); tone(out,t+.27,{f:52,glide:36,g:.6,att:.008,dur:.16});
-     wg.gain.setValueAtTime(.35,t); wg.gain.setTargetAtTime(.18,t+.05,.3);
-     return R(.98,1.03);
-   }};
- }},
- {g:'Calm', id:'purr', name:'Cat purr', note:'on your chest', icon:'purr', lvl:1.22, build(out){
-   const s=loop('brown'), lp=filt('lowpass',420), am=gain(.5), br=gain(.7);
-   chain(s,lp,am,br,out); const o=osc('sawtooth',25), od=gain(.5); chain(o,od); od.connect(am.gain);
-   let inhale=true;
-   return {srcs:[s,o], tick:t=>{
-     inhale=!inhale; o.frequency.setTargetAtTime(inhale?27.5:24,t,.2);
-     br.gain.setTargetAtTime(inhale?.45:.85,t,.25); lp.frequency.setTargetAtTime(inhale?520:380,t,.3);
-     return inhale?R(1.3,1.7):R(1.7,2.3);
-   }};
- }},
- {g:'Calm', id:'clock', name:'Old clock', note:'tick, tock', icon:'clock', lvl:1.6, build(out){
-   let tk=false;
-   return {srcs:[], tick:t=>{ tk=!tk; burst(out,t,{f:tk?3300:2500,q:3,dur:.035,att:.0005,g:.9}); burst(out,t,{f:tk?1400:1100,q:5,dur:.06,att:.001,g:.5}); burst(out,t,{kind:'brown',type:'lowpass',f:500,dur:.06,att:.001,g:.6}); return 1; }};
- }}
+ {g:'Calm', id:'heart', name:'Heartbeat', note:'calm, 60 bpm', icon:'heart', lvl:1.26, rec:true},
+ {g:'Calm', id:'purr', name:'Cat purr', note:'on your chest', icon:'purr', lvl:1.03, rec:true},
+ {g:'Calm', id:'clock', name:'Old clock', note:'tick, tock', icon:'clock', lvl:1.17, rec:true}
 ];
 const BY = Object.fromEntries(SOUNDS.map(s=>[s.id,s]));
 
@@ -431,12 +294,12 @@ const PRESETS = [
 /* ---------- language ---------- */
 const AR = {
   rain:['مطر','هادئ ومتواصل'], heavy:['مطر غزير','زخّات قوية'], tent:['مطر على خيمة','ليلة تخييم'],
-  roof:['مطر على سطح معدني','طقطقة ورنين'], window:['مطر على النافذة','من داخل الغرفة'], thunder:['رعد','هدير بعيد'],
-  ocean:['بحر','أمواج على الرمل'], stream:['جدول ماء','ماء بين الحجارة'], wind:['رياح','هبّات بين الأشجار'],
-  fire:['نار المخيّم','حطب يطقطق'], crickets:['صراصير الليل','ليلة صيفية'], owl:['بومة','بين حين وآخر'],
-  train:['قطار ليلي','سكة بعيدة'], white:['ضجيج أبيض','حادّ ومتساوٍ'], pink:['ضجيج وردي','أنعم ومتوازن'],
+  roof:['مطر على سطح معدني','طقطقة ورنين'], window:['مطر على النافذة','من داخل الغرفة'], thunder:['رعد','عاصفة تهدر'],
+  ocean:['بحر','أمواج على الرمل'], stream:['جدول ماء','ماء بين الحجارة'], wind:['رياح','نسيم بين الأشجار'],
+  fire:['نار المخيّم','حطب يطقطق'], crickets:['صراصير الليل','ليلة صيفية'], owl:['بومة','نعيق في الغابة'],
+  train:['قطار ليلي','داخل العربة'], white:['ضجيج أبيض','حادّ ومتساوٍ'], pink:['ضجيج وردي','أنعم ومتوازن'],
   brown:['ضجيج بنّي','عميق ومنخفض'], fan:['مروحة','مروحة غرفة النوم'], vacuum:['مكنسة كهربائية','تهدّئ الأطفال'],
-  chimes:['أجراس الريح','بطيئة ومتفرّقة'], drone:['همهمة عميقة','دافئة وبطيئة'], heart:['نبض القلب','هادئ، 60 نبضة'],
+  chimes:['أجراس الريح','ناعمة وخفيفة'], drone:['همهمة عميقة','دافئة وبطيئة'], heart:['نبض القلب','هادئ، 60 نبضة'],
   purr:['خرخرة قطة','على صدرك'], clock:['ساعة قديمة','تِك، تَك']
 };
 const AR_G = {'Rain & storm':'مطر وعواصف','Water':'ماء','Nature':'طبيعة','Noise & home':'ضجيج وأصوات البيت','Calm':'هدوء'};
@@ -451,9 +314,9 @@ const T = {
    timerOff:'Timer off', stops:(a,b)=>`Stops in ${a}, fading for the last ${b}`, off:'Off',
    min:n=>`${n} min`, hr:n=>`${n} h`, sec:n=>`${n} s`, firstSound:'Turn on a sound first',
    saved:n=>`Saved “${n}”`, deleted:n=>`Deleted “${n}”`, del:n=>`Delete ${n}`, wake:'Tap to wake',
-   stopsIn:x=>`Sound stops in ${x}`, nothing:'Nothing playing. Tap to wake', vol:n=>`${n} volume`,
+   stopsIn:x=>`Sound stops in ${x}`, stopAll:'Stop all', turnOff:n=>`Turn off ${n}`, loadFail:n=>`Couldn't load ${n}. Check your connection and try again.`, nothing:'Nothing playing. Tap to wake', vol:n=>`${n} volume`,
    dim:'Dim the screen', mainVol:'Main volume', play:'Play', pause:'Pause', langBtn:'ع', langLabel:'العربية',
-   foot:'Every sound is made live on your phone, so there is nothing to download, nothing to buy and nothing to unlock. Mix as many as you like, set a timer, and the sound fades out gently on its own. <b>Tip:</b> add this page to your home screen to use it like an app.'},
+   foot:'Real recordings of rain, sea, fire and more, free to use from Freesound.org. Nothing to buy and nothing to unlock. Mix as many as you like, set a timer, and the sound fades out gently on its own. <b>Tip:</b> add this page to your home screen to use it like an app.'},
  ar:{tag:'كل الأصوات مجانية. بلا إعلانات. لا شيء مقفل.', mixes:'المزيجات', name:'سمِّ هذا المزيج', save:'حفظ', cancel:'إلغاء',
    addMix:'+ احفظ هذا المزيج', pick:'اختر صوتًا', tapTile:'اضغط على أي صوت للبدء', playing:n=>`الأصوات المشغّلة: ${n}`,
    paused:'متوقّف مؤقتًا', more:n=>` + ${n} أخرى`, timer:'المؤقّت', sleepTimer:'مؤقّت النوم', fadeLen:'مدة الخفوت',
@@ -461,9 +324,9 @@ const T = {
    timerOff:'تم إيقاف المؤقّت', stops:(a,b)=>`يتوقف بعد ${a}، ويخفت في آخر ${b}`, off:'إيقاف',
    min:n=>`${n} دقيقة`, hr:n=>n===1?'ساعة':n===2?'ساعتان':`${n} ساعة`, sec:n=>`${n} ثانية`, firstSound:'شغّل صوتًا أولًا',
    saved:n=>`تم حفظ «${n}»`, deleted:n=>`تم حذف «${n}»`, del:n=>`احذف ${n}`, wake:'اضغط لإضاءة الشاشة',
-   stopsIn:x=>`يتوقف الصوت بعد ${x}`, nothing:'لا شيء يعمل. اضغط لإضاءة الشاشة', vol:n=>`مستوى ${n}`,
+   stopsIn:x=>`يتوقف الصوت بعد ${x}`, stopAll:'إيقاف الكل', turnOff:n=>`أوقف ${n}`, loadFail:n=>`تعذّر تحميل «${n}». تحقّق من الاتصال وحاول مرة أخرى.`, nothing:'لا شيء يعمل. اضغط لإضاءة الشاشة', vol:n=>`مستوى ${n}`,
    dim:'أطفئ الشاشة', mainVol:'مستوى الصوت', play:'تشغيل', pause:'إيقاف مؤقت', langBtn:'EN', langLabel:'English',
-   foot:'كل الأصوات تُصنع مباشرة على هاتفك، فلا شيء للتنزيل ولا للشراء ولا للفتح. امزج ما تشاء من الأصوات، واضبط المؤقّت، وسيخفت الصوت بهدوء من تلقاء نفسه. <b>نصيحة:</b> أضف هذه الصفحة إلى الشاشة الرئيسية لتستخدمها كتطبيق.'}
+   foot:'تسجيلات حقيقية للمطر والبحر والنار وغيرها، مجانية من Freesound.org. لا شيء للشراء ولا للفتح. امزج ما تشاء من الأصوات، واضبط المؤقّت، وسيخفت الصوت بهدوء من تلقاء نفسه. <b>نصيحة:</b> أضف هذه الصفحة إلى الشاشة الرئيسية لتستخدمها كتطبيق.'}
 };
 let LANG = 'en';
 const t = (k,...a) => { const v=T[LANG][k]; return typeof v==='function' ? v(...a) : v; };
@@ -483,7 +346,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const Native = NATIVE && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin('Playback') : null;
 let playing=false, timer=null; // timer = {end, total}
-const live = {}; // id -> {out, srcs, tick, next}
+const live = {}; // id -> {out, srcs}
 
 function ensureCtx(){
   if (ctx) return;
@@ -493,23 +356,69 @@ function ensureCtx(){
   master=gain(S.master*S.master); timerGain=gain(1);
   comp=ctx.createDynamicsCompressor(); comp.threshold.value=-16; comp.ratio.value=4; comp.attack.value=.01; comp.release.value=.3;
   chain(master,timerGain,comp);
-  /* Send the sound through a media element so phones treat it like music:
-     it keeps playing with the screen off and shows lock-screen controls. */
-  try {
+  /* In the browser, send the sound through a media element so phones treat it like music:
+     it keeps playing with the screen off and shows lock-screen controls.
+     The Android app doesn't need this (its own service keeps the sound going), and on Android
+     that extra media path runs dry for a moment when sound starts, which you hear as a cut. */
+  if (NATIVE) comp.connect(ctx.destination);
+  else try {
     const dest=ctx.createMediaStreamDestination(); comp.connect(dest);
     outEl=document.createElement('audio'); outEl.setAttribute('playsinline',''); outEl.srcObject=dest.stream;
   } catch(e){ outEl=null; comp.connect(ctx.destination); }
   NB.white=makeNoise('white',10); NB.pink=makeNoise('pink',10); NB.brown=makeNoise('brown',10);
   setInterval(schedule, 200);
 }
+/* Recordings: fetched and decoded on first use. Each file has 0.5 s of padding at both ends,
+   so the loop runs between loopStart and loopEnd and never touches the codec's edges. */
+const PAD=.5, BUF=new Map(), LOADING={};
+/* Decoding happens in a separate offline context, so it can start before playback (even before the first tap)
+   and never competes with the live audio while it starts up. */
+let DEC=null;
+const decoder = () => DEC || (DEC = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 48000));
+function loadRec(id, c){
+  if (!c && BUF.has(id)) return Promise.resolve(BUF.get(id));
+  if (!c && LOADING[id]) return LOADING[id];
+  const d = c || decoder();
+  const p = fetch(`sounds/${id}.ogg`).then(r=>{ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(a=>new Promise((res,rej)=>d.decodeAudioData(a,res,rej)));
+  if (c) return p;
+  return LOADING[id] = p.then(b=>{ delete LOADING[id]; BUF.set(id,b); trimBuf(); return b; }, e=>{ delete LOADING[id]; throw e; });
+}
+/* Keep decoded audio for what is playing plus a few recent sounds, to stay light on phone memory. */
+function trimBuf(){ const idle=[...BUF.keys()].filter(k=>!live[k]); while (idle.length>3) BUF.delete(idle.shift()); }
+function recSource(b, out, c=ctx, at=c.currentTime){
+  const s=c.createBufferSource(); s.buffer=b; s.loop=true; s.loopStart=PAD; s.loopEnd=b.duration-PAD;
+  s.connect(out); s.start(at, PAD+Math.random()*(b.duration-2*PAD)); return s;
+}
+/* Preload the sounds of the last mix so the first tap on Play doesn't have to wait for them. */
+function preload(){ for (const id in S.mix) if (BY[id]?.rec) loadRec(id).catch(()=>{}); }
+const setLoading=(id,on)=>{ const el=document.querySelector(`.tile[data-id="${id}"]`); if (el) el.classList.toggle('loading',on); };
 const level = id => { const v=S.mix[id]??.6; return BY[id].lvl * v*v * 2.2; };
 
+/* New sounds start 0.25 s ahead of the audio clock and fade in from silence, so a phone that is still
+   waking its audio output never cuts off the start. */
+const LEAD=.25;
+function fadeIn(out,id,t=ctx.currentTime){ out.gain.cancelScheduledValues(0); out.gain.setValueAtTime(0,t); out.gain.linearRampToValueAtTime(level(id), t+1.8); }
 function startSound(id){
   if (live[id]) return;
-  const out=gain(0), t=ctx.currentTime; out.connect(master);
-  out.gain.setValueAtTime(0,t); out.gain.linearRampToValueAtTime(level(id), t+1.8);
-  const r=BY[id].build(out);
-  live[id]={out, srcs:r.srcs, tick:r.tick, next:t+(BY[id].first ?? .05)};
+  const out=gain(0); out.connect(master);
+  if (BY[id].rec){
+    const L=live[id]={out, srcs:[]};
+    if (!BUF.has(id)) setLoading(id,true);
+    loadRec(id).then(b=>{
+      setLoading(id,false);
+      if (live[id]!==L) return;
+      const at=ctx.currentTime+LEAD; L.srcs.push(recSource(b,out,ctx,at)); fadeIn(out,id,at);
+    }).catch(()=>{
+      setLoading(id,false);
+      if (live[id]!==L) return;
+      delete live[id]; try{out.disconnect();}catch(e){}
+      delete S.mix[id]; save(); toast(t('loadFail', nm(BY[id]))); if (!Object.keys(S.mix).length) pause(); else { render(); media(); }
+    });
+    return;
+  }
+  fadeIn(out,id,ctx.currentTime+LEAD); const r=BY[id].build(out);
+  live[id]={out, srcs:r.srcs};
 }
 function stopSound(id){
   const L=live[id]; if (!L) return; delete live[id];
@@ -518,10 +427,6 @@ function stopSound(id){
 }
 function schedule(){
   if (!ctx || ctx.state!=='running') return;
-  const horizon=ctx.currentTime+3;
-  for (const id in live){ const L=live[id]; if (!L.tick) continue;
-    if (L.next < ctx.currentTime) L.next = ctx.currentTime+.02;
-    let guard=0; while (L.next<horizon && guard++<400){ L.next += L.tick(L.next); } }
   if (timer && Date.now()>=timer.end) endTimer();
 }
 function sync(){
@@ -530,7 +435,7 @@ function sync(){
 }
 async function play(){
   if (!Object.keys(S.mix).length) S.mix={rain:.6};
-  ensureCtx(); playing=true;
+  ensureCtx(); playing=true; preload();
   try { await ctx.resume(); } catch(e){}
   if (outEl){ try { await outEl.play(); } catch(e){ try{comp.disconnect();}catch(_){} comp.connect(ctx.destination); outEl=null; } }
   sync(); render(); media();
@@ -619,6 +524,10 @@ function render(){
   $('playBtn').innerHTML = playing?PAUSE:PLAY; $('playBtn').setAttribute('aria-label', playing?t('pause'):t('play'));
   $('nowT').textContent = ids.length ? (pname(S.mixName) || ids.map(i=>nm(BY[i])).slice(0,3).join(' + ') + (ids.length>3?t('more',ids.length-3):'')) : t('pick');
   $('nowS').textContent = !ids.length ? t('tapTile') : playing ? t('playing',ids.length) : t('paused');
+  /* Playing sounds as chips above the player bar: tap one to turn it off, or stop them all. */
+  $('onRow').hidden = !ids.length;
+  $('onRow').innerHTML = ids.length ? `<button class="chip stopall" data-all>${t('stopAll')}</button>` +
+    ids.map(id=>`<button class="chip" data-off="${id}" aria-label="${esc(t('turnOff',nm(BY[id])))}">${esc(nm(BY[id]))}<span class="x" aria-hidden="true">✕</span></button>`).join('') : '';
   $('timerBtn').classList.toggle('on', !!timer);
   $('timerLbl').textContent = timer ? fmt((timer.end-Date.now())/1000) : t('timer');
   renderMixes();
@@ -626,7 +535,8 @@ function render(){
 function media(){
   if (Native){
     try {
-      if (playing) Native.start({title:$('nowT').textContent, text:$('nowS').textContent, stopLabel:LANG==='ar'?'إيقاف':'Stop'});
+      /* Show the notification once the sound is already running, so starting the service never interrupts it. */
+      if (playing) setTimeout(()=>{ if (playing) try { Native.start({title:$('nowT').textContent, text:$('nowS').textContent, stopLabel:LANG==='ar'?'إيقاف':'Stop'}); } catch(e){} }, 800);
       else Native.stop();
     } catch(e){}
   }
@@ -655,6 +565,13 @@ $('timerBtn').onclick=openSheet; $('sheetBg').onclick=closeSheet;
 $('timerOpts').onclick=e=>{ const b=e.target.closest('[data-m]'); if (!b) return; setTimer(+b.dataset.m); closeSheet(); };
 $('fadeOpts').onclick=e=>{ const b=e.target.closest('[data-f]'); if (!b) return; S.fade=+b.dataset.f; save(); openSheet(); };
 
+$('onRow').onclick=e=>{
+  const b=e.target.closest('[data-off],[data-all]'); if (!b) return;
+  if (b.hasAttribute('data-all')) S.mix={}; else delete S.mix[b.dataset.off];
+  S.mixName=''; save();
+  if (!Object.keys(S.mix).length){ pause(); return; }
+  sync(); render(); media();
+};
 $('playBtn').onclick=()=> playing?pause():play();
 const mv=$('master'); mv.value=Math.round(S.master*100); mv.style.setProperty('--p',mv.value+'%');
 mv.oninput=()=>{ S.master=mv.value/100; mv.style.setProperty('--p',mv.value+'%'); save(); if (master) master.gain.setTargetAtTime(S.master*S.master, ctx.currentTime, .05); };
@@ -696,8 +613,8 @@ window.__hushRender = async (id, sec=12, vol=.6) => {
   try {
     if (!NB.white){ NB.white=makeNoise('white',7); NB.pink=makeNoise('pink',7); NB.brown=makeNoise('brown',7); }
     const out=gain(BY[id].lvl*vol*vol*2.2); out.connect(off.destination);
-    const r=BY[id].build(out); let next=BY[id].first ?? .05;
-    if (r.tick) while (next<sec) next+=r.tick(next);
+    if (BY[id].rec) { ctx=real; recSource(await loadRec(id, off), out, off); }
+    else BY[id].build(out);
   } finally { ctx=real; }
   return off.startRendering();
 };
@@ -717,6 +634,7 @@ $('langBtn').onclick=()=>applyLang(LANG==='ar'?'en':'ar');
 if (Native){ try { Native.addListener('stop', ()=>{ if (playing) pause(); }); } catch(e){} }
 for (const id in S.mix) if (!BY[id]) delete S.mix[id];
 sky();
+preload();
 applyLang(S.lang || ((navigator.language||'').toLowerCase().startsWith('ar') ? 'ar' : 'en'));
 
 /* offline install (works when hosted on your own site; skipped inside previews) */

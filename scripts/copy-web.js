@@ -6,4 +6,5 @@ fs.mkdirSync(out);
 for (const f of ['index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png']) {
   fs.copyFileSync(path.join(root, f), path.join(out, f));
 }
+fs.cpSync(path.join(root, 'sounds'), path.join(out, 'sounds'), { recursive: true });
 console.log('Copied web app to www/');
