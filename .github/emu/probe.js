@@ -40,7 +40,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await device.shell('logcat -c');
   await page.evaluate(() => window.__probe.ev.push([0, 'tap']));
   await page.click('.tile[data-id="rain"] .tbtn');
-  await sleep(9000);
+  await sleep(7000);
+  // screen off for 6 s, then on again, to check that sound keeps playing
+  await page.evaluate(() => window.__probe.ev.push([Math.round(performance.now()), 'screen off (wall clock)']));
+  await device.shell('input keyevent 223'); await sleep(6000); await device.shell('input keyevent 224'); await sleep(1500);
   const r = await page.evaluate(() => window.__probe);
   console.log(`===== MODE ${MODE}`);
   console.log('EVENTS', JSON.stringify(r.ev));

@@ -6,4 +6,6 @@ for m in current nomedia; do
   node .github/emu/probe.js "$m" | tee -a probe.txt
   kill $REC; sleep 1
   echo "== $m.wav"; sox "$m.wav" -n stat 2>&1 | grep -E 'Length|RMS'
+  sox "$m.wav" -n remix 1 stats -w 0.1 2>&1 | head -3
+  python3 .github/emu/levels.py "$m.wav"
 done
